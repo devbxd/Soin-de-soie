@@ -248,6 +248,29 @@ export default async function handler(req, res) {
       }
     }
 
+    // Bulk-apply (or clear) a discount across many products at once — the
+    // "Discounts" tab: pick a percent, check the products, apply to all in
+    // one go instead of opening each product's edit form individually.
+    if (action === "bulk-discount" && req.method === "POST") {
+      const { product_ids, discount_type, discount_value } = req.body || {};
+      if (!Array.isArray(product_ids) || product_ids.length === 0) {
+        res.status(400).json({ error: "product_ids is required" });
+        return;
+      }
+      if (!["none", "percent", "fixed"].includes(discount_type)) {
+        res.status(400).json({ error: "Invalid discount_type" });
+        return;
+      }
+      const ids = product_ids.map(Number);
+      const value = discount_type === "none" ? 0 : Number(discount_value) || 0;
+      await sql`
+        UPDATE products SET discount_type = ${discount_type}, discount_value = ${value}, updated_at = now()
+        WHERE id = ANY(${ids})
+      `;
+      res.status(200).json({ ok: true, updated: ids.length });
+      return;
+    }
+
     if (action === "product-image" && id && req.method === "POST") {
       const { data_base64, mime, variant_id, sort_order } = req.body || {};
       if (!data_base64 || !mime) {

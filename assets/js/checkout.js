@@ -1,6 +1,8 @@
 // Soin de Soie — checkout page logic: cart review, customer info, geolocation
 // (with manual fallback), and the two order paths (website / WhatsApp).
 
+const DELIVERY_FEE_CENTS = 500;
+
 function formatPrice(cents) {
   return `$${(cents / 100).toFixed(2)}`;
 }
@@ -28,19 +30,25 @@ function renderSummary() {
       .join("");
   }
 
-  totalEl.textContent = formatPrice(Cart.getTotalCents());
+  const subtotal = Cart.getTotalCents();
+  document.getElementById("checkout-subtotal").textContent = formatPrice(subtotal);
+  document.getElementById("checkout-delivery").textContent = formatPrice(DELIVERY_FEE_CENTS);
+  totalEl.textContent = formatPrice(subtotal + DELIVERY_FEE_CENTS);
 }
 
 function buildWhatsAppMessage(name, phone, address) {
   const items = Cart.getItems();
   const lines = items.map((i) => `• ${i.name}${i.variant_name ? ` (${i.variant_name})` : ""} x${i.quantity} — ${formatPrice(i.unit_price_cents * i.quantity)}`);
+  const subtotal = Cart.getTotalCents();
   return [
     `New order from ${name} (${phone})`,
     address ? `Address: ${address}` : "",
     "",
     ...lines,
     "",
-    `Total: ${formatPrice(Cart.getTotalCents())}`,
+    `Subtotal: ${formatPrice(subtotal)}`,
+    `Delivery fee: ${formatPrice(DELIVERY_FEE_CENTS)}`,
+    `Total: ${formatPrice(subtotal + DELIVERY_FEE_CENTS)}`,
     `Payment: Cash on delivery`,
   ]
     .filter(Boolean)

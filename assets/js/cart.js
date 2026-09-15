@@ -83,7 +83,8 @@ function buildDrawer() {
     </div>
     <div class="cart-drawer-body" id="cart-drawer-body"></div>
     <div class="cart-drawer-foot">
-      <div class="cart-total"><span>Total</span><span id="cart-total-amount">$0.00</span></div>
+      <div class="cart-total"><span>Subtotal</span><span id="cart-total-amount">$0.00</span></div>
+      <p style="font-size:11.5px; color:var(--ink-soft); margin:-8px 0 14px;">Delivery fee added at checkout.</p>
       <a class="btn solid" href="checkout.html" id="cart-checkout-btn">Checkout</a>
     </div>
   `;

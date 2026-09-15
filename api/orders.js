@@ -1,6 +1,8 @@
 import { Resend } from "resend";
 import { sql, effectivePriceCents } from "./_lib/db.js";
 
+const DELIVERY_FEE_CENTS = 500;
+
 function formatPrice(cents) {
   return `$${(cents / 100).toFixed(2)}`;
 }
@@ -20,10 +22,12 @@ async function sendOwnerEmail(order, items) {
     ? `${order.address_text}${order.latitude ? `<br><a href="https://maps.google.com/?q=${order.latitude},${order.longitude}">View on map</a>` : ""}`
     : "Not provided";
 
+  const grandTotal = order.subtotal_cents + order.delivery_fee_cents;
+
   await resend.emails.send({
     from: process.env.RESEND_FROM_EMAIL || "onboarding@resend.dev",
     to: process.env.OWNER_NOTIFY_EMAIL,
-    subject: `New order #${order.id} — ${formatPrice(order.subtotal_cents)}`,
+    subject: `New order #${order.id} — ${formatPrice(grandTotal)}`,
     html: `
       <h2>New website order</h2>
       <p><b>Customer:</b> ${order.customer_name}<br>
@@ -31,7 +35,9 @@ async function sendOwnerEmail(order, items) {
          <b>Address:</b> ${addressHtml}<br>
          <b>Payment:</b> Cash on delivery</p>
       <table style="border-collapse:collapse; width:100%;">${itemsHtml}</table>
-      <p><b>Total: ${formatPrice(order.subtotal_cents)}</b></p>
+      <p>Subtotal: ${formatPrice(order.subtotal_cents)}<br>
+         Delivery: ${formatPrice(order.delivery_fee_cents)}<br>
+         <b>Total: ${formatPrice(grandTotal)}</b></p>
     `,
   });
 }
@@ -81,8 +87,8 @@ export default async function handler(req, res) {
     }
 
     const [order] = await sql`
-      INSERT INTO orders (channel, customer_name, customer_phone, address_text, latitude, longitude, subtotal_cents, payment_method)
-      VALUES (${channel}, ${customer_name}, ${customer_phone}, ${address_text || null}, ${latitude || null}, ${longitude || null}, ${subtotal}, 'cash_on_delivery')
+      INSERT INTO orders (channel, customer_name, customer_phone, address_text, latitude, longitude, subtotal_cents, delivery_fee_cents, payment_method)
+      VALUES (${channel}, ${customer_name}, ${customer_phone}, ${address_text || null}, ${latitude || null}, ${longitude || null}, ${subtotal}, ${DELIVERY_FEE_CENTS}, 'cash_on_delivery')
       RETURNING *
     `;
 
@@ -101,7 +107,7 @@ export default async function handler(req, res) {
       }
     }
 
-    res.status(201).json({ id: order.id, subtotal_cents: subtotal, items: lineItems });
+    res.status(201).json({ id: order.id, subtotal_cents: subtotal, delivery_fee_cents: DELIVERY_FEE_CENTS, items: lineItems });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: "Could not create order" });

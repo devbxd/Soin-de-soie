@@ -36,6 +36,7 @@
   <aside class="admin-sidebar">
     <button type="button" class="admin-nav-btn active" data-section="products">Products</button>
     <button type="button" class="admin-nav-btn" data-section="categories">Categories</button>
+    <button type="button" class="admin-nav-btn" data-section="discounts">Discounts</button>
     <button type="button" class="admin-nav-btn" data-section="orders">Orders</button>
   </aside>
 
@@ -57,6 +58,32 @@
         </div>
         <button type="submit" class="btn">Add category</button>
       </form>
+    </section>
+
+    <section id="section-discounts" hidden>
+      <h2>Discounts</h2>
+      <div class="product-form-panel">
+        <div class="form-row" style="align-items:flex-end;">
+          <div>
+            <label class="label">Discount</label>
+            <div style="display:flex; gap:10px;">
+              <select id="disc-type" style="flex:1;">
+                <option value="percent">Percent off</option>
+                <option value="fixed">Fixed amount off</option>
+              </select>
+              <input type="number" id="disc-value" min="0" value="20" style="flex:1;">
+            </div>
+          </div>
+          <div>
+            <button type="button" class="btn solid big" id="disc-apply-btn">Apply to selected</button>
+          </div>
+        </div>
+        <p style="font-size:12.5px; color:var(--ink-soft); margin-top:10px;">Check the products below, set a discount above, then apply — it's added to all of them at once. Remove a discount from one product any time with its own "Remove" button.</p>
+      </div>
+      <div style="margin-bottom:12px;">
+        <label class="checkbox-row" style="margin-top:0;"><input type="checkbox" id="disc-select-all"> Select all</label>
+      </div>
+      <div id="discount-list"><p>Loading…</p></div>
     </section>
 
     <section id="section-orders" hidden>

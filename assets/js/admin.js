@@ -137,6 +137,7 @@ document.querySelectorAll(".admin-nav-btn").forEach((btn) => {
     btn.classList.add("active");
     document.getElementById(`section-${btn.dataset.section}`).hidden = false;
     if (btn.dataset.section === "orders" && !ordersCache) loadOrders();
+    if (btn.dataset.section === "discounts") loadDiscountSection();
   });
 });
 
@@ -629,6 +630,114 @@ async function handleSaveProduct(e) {
 }
 
 // ========================================================================
+// DISCOUNTS
+// ========================================================================
+
+async function loadDiscountSection() {
+  const list = document.getElementById("discount-list");
+  if (!productsCache) {
+    list.innerHTML = `<p>Loading…</p>`;
+    try {
+      productsCache = await api("GET", "/api/admin?action=products");
+    } catch (err) {
+      list.innerHTML = `<p>Couldn't load products: ${err.message}</p>`;
+      return;
+    }
+  }
+  renderDiscountList();
+}
+
+function discountLabel(product) {
+  if (product.discount_type === "none") return "";
+  return product.discount_type === "percent" ? `${product.discount_value}% off` : `${formatPrice(product.discount_value)} off`;
+}
+
+function renderDiscountList() {
+  const list = document.getElementById("discount-list");
+  if (!productsCache || productsCache.length === 0) {
+    list.innerHTML = `<p style="color:var(--ink-soft); font-size:14px;">No products yet.</p>`;
+    return;
+  }
+  list.innerHTML = "";
+  productsCache.forEach((p) => list.appendChild(buildDiscountRow(p)));
+  document.getElementById("disc-select-all").checked = false;
+}
+
+function buildDiscountRow(product) {
+  const row = document.createElement("div");
+  row.className = "admin-row";
+  const thumb = product.images.find((i) => i.variant_id === null)?.url || product.images[0]?.url;
+  const catLabel = product.subcategory_name ? `${product.category_name} › ${product.subcategory_name}` : product.category_name;
+  const hasDiscount = product.discount_type !== "none";
+
+  row.innerHTML = `
+    <div class="admin-row-main">
+      <label class="checkbox-row" style="margin-top:0;"><input type="checkbox" class="disc-check" data-id="${product.id}"></label>
+      <div class="admin-thumb">${thumb ? `<img src="${thumb}" alt="">` : ""}</div>
+      <div class="admin-row-info">
+        <div class="admin-row-name">${product.name}</div>
+        <div class="admin-row-meta">${catLabel} · ${formatPrice(product.price_cents)}${hasDiscount ? ` · <b style="color:var(--wine);">${discountLabel(product)}</b>` : ""}</div>
+      </div>
+      <div class="admin-row-actions">
+        ${hasDiscount ? `<button type="button" class="btn" data-action="remove-discount">Remove discount</button>` : ""}
+      </div>
+    </div>
+  `;
+
+  const removeBtn = row.querySelector('[data-action="remove-discount"]');
+  if (removeBtn) {
+    removeBtn.addEventListener("click", async () => {
+      try {
+        await withBusy(removeBtn, "Removing…", () =>
+          api("POST", "/api/admin?action=bulk-discount", { product_ids: [product.id], discount_type: "none", discount_value: 0 })
+        );
+        product.discount_type = "none";
+        product.discount_value = 0;
+        const idx = productsCache.findIndex((p) => p.id === product.id);
+        if (idx !== -1) productsCache[idx] = product;
+        row.replaceWith(buildDiscountRow(product));
+        renderProductList();
+      } catch (err) {
+        alert("Couldn't remove discount: " + err.message);
+      }
+    });
+  }
+
+  return row;
+}
+
+document.getElementById("disc-select-all").addEventListener("change", (e) => {
+  document.querySelectorAll(".disc-check").forEach((cb) => (cb.checked = e.target.checked));
+});
+
+document.getElementById("disc-apply-btn").addEventListener("click", async () => {
+  const ids = [...document.querySelectorAll(".disc-check:checked")].map((cb) => Number(cb.dataset.id));
+  if (ids.length === 0) {
+    alert("Check at least one product first.");
+    return;
+  }
+  const discountType = document.getElementById("disc-type").value;
+  const discountValue = Number(document.getElementById("disc-value").value || 0);
+  const btn = document.getElementById("disc-apply-btn");
+  try {
+    await withBusy(btn, "Applying…", () =>
+      api("POST", "/api/admin?action=bulk-discount", { product_ids: ids, discount_type: discountType, discount_value: discountValue })
+    );
+    ids.forEach((id) => {
+      const p = productsCache.find((x) => x.id === id);
+      if (p) {
+        p.discount_type = discountType;
+        p.discount_value = discountValue;
+      }
+    });
+    renderDiscountList();
+    renderProductList();
+  } catch (err) {
+    alert("Couldn't apply discount: " + err.message);
+  }
+});
+
+// ========================================================================
 // ORDERS
 // ========================================================================
 
@@ -669,7 +778,7 @@ function buildOrderRow(order) {
         <div class="admin-row-meta">${date}</div>
         <div class="admin-row-meta">${order.customer_phone} ${order.address_text ? "· " + order.address_text : ""} ${mapLink}</div>
         <div class="admin-row-meta">${itemsText}</div>
-        <div class="admin-row-meta">Total: ${formatPrice(order.subtotal_cents)} · Payment: cash on delivery</div>
+        <div class="admin-row-meta">Subtotal: ${formatPrice(order.subtotal_cents)} + Delivery: ${formatPrice(order.delivery_fee_cents)} · Total: ${formatPrice(order.subtotal_cents + order.delivery_fee_cents)} · Payment: cash on delivery</div>
       </div>
       <div class="admin-row-actions">
         <select class="order-status">
